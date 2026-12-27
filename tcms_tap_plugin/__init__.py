@@ -20,24 +20,25 @@ class Plugin:  # pylint: disable=too-few-public-methods, too-many-branches
         self.backend = Backend(prefix="[TAP]", verbose=verbose)
         self.verbose = verbose
 
+    def _add_traceback(self, test_execution_id, trace_back):
+        if test_execution_id and trace_back:
+            self.backend.add_comment(
+                test_execution_id, "<pre>\n" + "\n".join(trace_back) + "</pre>"
+            )
+
     def parse(self, tap_filenames, progress_cb=None):
         self.backend.configure()
 
-        test_execution_id = None
-        trace_back = []
         for tap_file in tap_filenames:
             if self.verbose:
                 print(f"Parsing {tap_file} ...")
 
+            test_execution_id = None
+            trace_back = []
             for line in Parser().parse_file(tap_file):
                 if isinstance(line, Result):
-                    # before parsing the 'next' result line add
-                    # traceback as comment to the previous TE
-                    if test_execution_id and trace_back:
-                        self.backend.add_comment(
-                            test_execution_id,
-                            "<pre>\n" + "\n".join(trace_back) + "</pre>",
-                        )
+                    self._add_traceback(test_execution_id, trace_back)
+                    test_execution_id = None
                     trace_back = []
                 elif isinstance(line, Diagnostic):
                     trace_back.append(line.text[2:])
@@ -75,6 +76,8 @@ class Plugin:  # pylint: disable=too-few-public-methods, too-many-branches
 
                 if progress_cb:
                     progress_cb()
+
+            self._add_traceback(test_execution_id, trace_back)
 
         self.backend.finish_test_run()
 
